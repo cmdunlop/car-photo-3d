@@ -1,5 +1,5 @@
 // 離線快取：第一次連線開啟後，所有檔案都會存進快取，之後完全離線也能使用。
-const CACHE = 'car3d-v2';
+const CACHE = 'car3d-v3';
 const ASSETS = [
   './', './index.html', './css/style.css', './js/app.js', './js/hull.js', './js/mask.js',
   './vendor/three/three.module.js', './vendor/three/addons/controls/OrbitControls.js',

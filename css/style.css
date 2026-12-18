@@ -144,7 +144,10 @@ label.inline select { width: auto; }
 }
 /* 手機：一次一個步驟 */
 @media (max-width: 760px) {
-  main { grid-template-columns: 1fr; padding: 8px; padding-bottom: 72px; }
+  /* 讓頁面隨內容長高，底部留出步驟列的空間，避免「下載 .glb」被擋住 */
+  html, body { height: auto; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  main { grid-template-columns: 1fr; padding: 8px; flex: none; }
   .panel { display: none; }
   main[data-step="1"] [data-panel="1"],
   main[data-step="2"] [data-panel="2"],
