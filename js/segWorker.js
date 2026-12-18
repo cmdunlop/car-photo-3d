@@ -14,15 +14,20 @@ async function fetchWithProgress(url, onProgress) {
   if (!res.ok) throw new Error(`無法載入模型 ${url}（${res.status}）`);
   const total = +res.headers.get('content-length') || 0;
   if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
+  // 注意：伺服器若用 gzip 壓縮（如 GitHub Pages），content-length 是壓縮後大小，
+  // 解壓後的資料會更多，所以不能預先配置固定大小，改成收集後再合併。
   const reader = res.body.getReader();
-  const buf = new Uint8Array(total);
+  const chunks = [];
   let got = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    buf.set(value, got); got += value.length;
-    onProgress(got / total);
+    chunks.push(value); got += value.length;
+    onProgress(Math.min(0.99, got / total));
   }
+  const buf = new Uint8Array(got);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.length; }
   return buf;
 }
 
