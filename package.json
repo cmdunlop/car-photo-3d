@@ -1,0 +1,16 @@
+{
+  "name": "car-photo-3d",
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "onnxruntime-web": "^1.20.1",
+    "three": "^0.170.0"
+  }
+}

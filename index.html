@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>車拍 3D — 照片轉 .glb 模型</title>
+  <meta name="theme-color" content="#0b3a7a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  { "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+  } }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 64 32" width="40" height="20" aria-hidden="true"><path d="M4 24h56M8 24c0-5 2-9 8-10l10-6h14l10 6c6 1 8 5 8 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="18" cy="24" r="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="46" cy="24" r="5" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      <div><strong>車拍 3D</strong><small>照片 → .glb 3D 模型</small></div>
+    </div>
+    <div class="top-actions">
+      <span id="netBadge" class="badge">檢查中…</span>
+      <button id="btnInstall" class="ghost" hidden>安裝 App</button>
+      <button id="btnSample" class="ghost">載入範例（GC8 藍圖）</button>
+    </div>
+  </header>
+
+  <main id="app" data-step="1">
+    <!-- 1. 拍攝 -->
+    <section class="panel" id="panelViews" data-panel="1">
+      <h2><span class="num">1</span>拍攝視角</h2>
+      <div id="viewList" class="view-list"></div>
+      <details class="tips">
+        <summary>拍攝建議</summary>
+        <ul>
+          <li><b>側面為必要</b>，決定車長與車高；正面/後面/俯視至少再一張決定車寬。</li>
+          <li>盡量<b>站遠一點再拉近（變焦）</b>，鏡頭與車身中心等高，減少透視變形。</li>
+          <li>側面請讓<b>車頭朝畫面左方</b>（相反時勾選「水平翻轉」）。</li>
+          <li>背景越單純，自動去背越準（白牆、空曠停車場）。</li>
+          <li>俯視可用空拍機、或直接匯入原廠三視圖/藍圖。</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 2. 輪廓 -->
+    <section class="panel" id="panelEditor" data-panel="2">
+      <h2><span class="num">2</span>框選與輪廓 <span id="editTitle" class="muted"></span></h2>
+      <div class="toolbar" role="toolbar">
+        <div class="seg" id="toolSeg">
+          <button data-tool="crop" class="on" title="拖曳框住整台車（含輪胎、後視鏡）">▭ 範圍框</button>
+          <button data-tool="brush" title="塗抹補上車體">🖌 補</button>
+          <button data-tool="erase" title="擦掉多餘背景">⌫ 擦</button>
+          <button data-tool="lasso" title="圈選加入車體">◌ 圈選+</button>
+          <button data-tool="lassoErase" title="圈選移除">◌ 圈選−</button>
+        </div>
+        <label class="inline">筆刷 <input id="brushSize" type="range" min="4" max="80" value="24"></label>
+        <button id="btnUndo" title="復原">↶ 復原</button>
+        <button id="btnClear" title="清除輪廓">清除</button>
+        <label class="inline chk"><input type="checkbox" id="chkFlip"> 水平翻轉</label>
+      </div>
+      <div class="toolbar auto">
+        <label class="inline">去背方式
+          <select id="autoMethod">
+            <option value="ai-fast" selected>AI・快速（實拍照片）</option>
+            <option value="ai-fine">AI・精細（較慢）</option>
+            <option value="color">顏色（藍圖／單色背景）</option>
+          </select>
+        </label>
+        <span id="colorOpts" class="inline-group">
+          <label class="inline">容許值 <input id="tol" type="range" min="10" max="200" value="60"><output id="tolOut">60</output></label>
+          <label class="inline">補斷線 <input id="gap" type="range" min="0" max="8" value="2"><output id="gapOut">2</output></label>
+        </span>
+        <span id="aiStatus" class="small muted"></span>
+        <button id="btnAuto" class="primary-soft">✨ 自動去背</button>
+      </div>
+      <div id="stage">
+        <canvas id="editCanvas"></canvas>
+        <div id="stageEmpty" class="empty">← 先在左側拍照或選擇照片</div>
+      </div>
+      <p id="viewHint" class="hint"></p>
+    </section>
+
+    <!-- 3. 3D -->
+    <section class="panel" id="panelModel" data-panel="3">
+      <h2><span class="num">3</span>產生 3D 模型</h2>
+      <div class="form">
+        <label>車長 (mm)<input id="carLen" type="number" value="4340" min="500" max="20000" step="10"></label>
+        <label>解析度
+          <select id="res">
+            <option value="96">低（快）</option>
+            <option value="160" selected>中</option>
+            <option value="224">高</option>
+            <option value="288">極高（慢）</option>
+          </select>
+        </label>
+        <label>平滑 <input id="smooth" type="range" min="0" max="30" value="10"></label>
+        <label class="chk"><input id="chkSym" type="checkbox" checked> 左右對稱</label>
+        <label class="chk"><input id="chkTex" type="checkbox" checked> 使用照片貼圖</label>
+        <label>車色 <input id="carColor" type="color" value="#c9ced6"></label>
+      </div>
+      <button id="btnBuild" class="primary big">⚙ 產生 3D 模型</button>
+      <div id="viewer"><div class="empty">模型會顯示在這裡（可拖曳旋轉、雙指縮放）</div></div>
+      <div id="stats" class="muted small"></div>
+      <div class="row">
+        <label class="chk"><input id="chkWire" type="checkbox"> 線框</label>
+        <button id="btnExport" class="primary" disabled>⬇ 下載 .glb</button>
+      </div>
+    </section>
+  </main>
+
+  <nav id="stepNav">
+    <button data-step="1" class="on">① 拍攝</button>
+    <button data-step="2">② 輪廓</button>
+    <button data-step="3">③ 3D</button>
+  </nav>
+
+  <dialog id="camDialog">
+    <div class="cam-wrap">
+      <video id="camVideo" playsinline muted autoplay></video>
+      <div id="camGuide"><div class="frame"><span id="camGuideText"></span></div></div>
+    </div>
+    <div class="cam-bar">
+      <button id="camCancel" class="ghost">取消</button>
+      <button id="camShot" class="shutter" aria-label="拍照"></button>
+      <button id="camFile" class="ghost">相簿</button>
+    </div>
+  </dialog>
+
+  <div id="busy" hidden><div class="spinner"></div><span id="busyText">處理中…</span></div>
+  <div id="toast" hidden></div>
+  <input id="fileInput" type="file" accept="image/*" hidden>
+  <input id="fileCapture" type="file" accept="image/*" capture="environment" hidden>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
